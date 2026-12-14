@@ -28,6 +28,8 @@ jobs:
       - name: Launcher icons (from the live app icon)
         run: |
           set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
           RES=app/src/main/res
           if curl -fsSL -A "Mozilla/5.0" https://bahareman.com/saharkhiz/icon-512.png -o /tmp/icon.png && file /tmp/icon.png | grep -q PNG; then
             echo "icon downloaded"
