@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 12;
 
     private WebView web;
+    /** Host of the page now shown; the native bridge answers only on bahareman.com. */
+    volatile String pageHost = "bahareman.com";
     private ValueCallback<Uri[]> filePicker;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -137,7 +139,50 @@ public class MainActivity extends Activity {
         web.loadDataWithBaseURL(HOME, html, "text/html", "UTF-8", null);
     }
 
+    boolean trusted() {
+        String h = pageHost == null ? "" : pageHost;
+        return h.equals("bahareman.com") || h.endsWith(".bahareman.com");
+    }
+
+    /** Wake-up alarms need «Alarms & reminders» on Android 12+; ask once, only when an alarm is set. */
+    void ensureExactAlarm() {
+        if (Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+        if (am == null || am.canScheduleExactAlarms()) {
+            return;
+        }
+        android.content.SharedPreferences sp = getSharedPreferences("bsh", MODE_PRIVATE);
+        if (sp.getBoolean("exact_asked", false)) {
+            return;
+        }
+        sp.edit().putBoolean("exact_asked", true).apply();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("زنگ دقیق بیداری")
+                .setMessage("برای اینکه زنگ سحرخیزی سر ساعت به صدا درآید، در صفحهٔ بعد گزینهٔ «زنگ‌ها و یادآورها» را برای این اپ روشن کن.")
+                .setPositiveButton("باشه", (d, w) -> {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton("بعداً", null)
+                .show();
+    }
+
     private class Client extends WebViewClient {
+        @Override
+        public void onPageStarted(WebView v, String url, Bitmap icon) {
+            try {
+                Uri u = Uri.parse(url);
+                pageHost = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            } catch (Exception e) {
+                pageHost = "";
+            }
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
