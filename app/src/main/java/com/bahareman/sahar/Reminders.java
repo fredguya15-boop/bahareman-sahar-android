@@ -81,7 +81,6 @@ public class Reminders extends BroadcastReceiver {
             b.setVibrate(vib);
         }
         if (alarm) {
-            b.setFullScreenIntent(pi, true);
             if (Build.VERSION.SDK_INT >= 26) {
                 b.setTimeoutAfter(10 * 60 * 1000L);
             }
