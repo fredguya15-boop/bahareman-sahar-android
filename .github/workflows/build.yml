@@ -1,11 +1,12 @@
 name: Build Sahar APK
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'README.md'
   workflow_dispatch:
+    inputs:
+      allow_temp_key:
+        description: 'Allow a one-off signing key (only without secrets; such an APK cannot update an installed app)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -47,6 +48,7 @@ jobs:
         env:
           KS_B64: ${{ secrets.SAHAR_KEYSTORE_B64 }}
           KS_SECRET_PASS: ${{ secrets.SAHAR_KEYSTORE_PASS }}
+          ALLOW_TEMP: ${{ inputs.allow_temp_key }}
         run: |
           set -e
           if [ -n "$KS_B64" ] && [ -n "$KS_SECRET_PASS" ]; then
@@ -55,6 +57,10 @@ jobs:
             echo "KS_ALIAS=sahar" >> "$GITHUB_ENV"
             echo "key: from repository secrets"
           else
+            if [ "$ALLOW_TEMP" != "true" ]; then
+              echo "::error::Signing secrets SAHAR_KEYSTORE_B64 and SAHAR_KEYSTORE_PASS are missing (Settings > Secrets and variables > Actions)."
+              exit 1
+            fi
             PASS=$(openssl rand -hex 16)
             keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias sahar -keyalg RSA -keysize 2048 \
               -validity 10000 -storepass "$PASS" -keypass "$PASS" \
@@ -77,6 +83,13 @@ jobs:
           ls -l sahar.apk
           sha256sum sahar.apk
           unzip -l sahar.apk | grep -E "AndroidManifest.xml|classes.dex"
+
+      - name: Verify signature
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AS=$(ls "$SDK"/build-tools/*/apksigner | sort -V | tail -1)
+          "$AS" verify --verbose --print-certs sahar.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
