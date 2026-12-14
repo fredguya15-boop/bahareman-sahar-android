@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNo = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.bahareman.sahar'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.bahareman.sahar'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNo
+        versionName '1.0.' + buildNo
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KS_FILE') ?: 'release.jks')
+            storePassword System.getenv('KS_PASS') ?: 'changeit'
+            keyAlias System.getenv('KS_ALIAS') ?: 'sahar'
+            keyPassword System.getenv('KS_PASS') ?: 'changeit'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
